@@ -24,7 +24,7 @@ interface Hash<TValue> {
 export interface AccessToken {
   expiresOn: Date | string | null;
   accessToken: string;
-  account?: { username?: string; localAccountId?: string; tenantId?: string };
+  account?: { username?: string; localAccountId?: string; tenantId?: string } | null;
 }
 
 export interface InteractiveAuthorizationCodeResponse {
