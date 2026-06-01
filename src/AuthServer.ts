@@ -1,4 +1,5 @@
 import http, { IncomingMessage, ServerResponse } from 'http';
+import crypto from 'crypto';
 import { AddressInfo } from 'net';
 import { ParsedUrlQuery } from 'querystring';
 import { Auth, InteractiveAuthorizationCodeResponse, InteractiveAuthorizationErrorResponse, Connection } from './Auth.js';
@@ -20,6 +21,7 @@ export class AuthServer {
   private debug: boolean = false;
   private resource: string = "";
   private generatedServerUrl: string = "";
+  private codeVerifier: string = "";
 
   public get server(): http.Server {
     return this.httpServer;
@@ -40,7 +42,10 @@ export class AuthServer {
     const requestState = Math.random().toString(16).substring(2, 22);
     const address = this.httpServer.address() as AddressInfo;
     this.generatedServerUrl = `http://localhost:${address.port}`;
-    const url = `${Auth.getEndpointForResource('https://login.microsoftonline.com', this.connection.cloudType)}/${this.connection.tenant}/oauth2/authorize?response_type=code&client_id=${this.connection.appId}&redirect_uri=${this.generatedServerUrl}&state=${requestState}&resource=${this.resource}&prompt=select_account`;
+        this.codeVerifier = crypto.randomBytes(32).toString('base64url');
+    const codeChallenge = crypto.createHash('sha256').update(this.codeVerifier).digest('base64url');
+    const scope = encodeURIComponent(`${this.resource}/.default`);
+    const url = `${Auth.getEndpointForResource('https://login.microsoftonline.com', this.connection.cloudType)}/${this.connection.tenant}/oauth2/v2.0/authorize?response_type=code&client_id=${this.connection.appId}&redirect_uri=${this.generatedServerUrl}&state=${requestState}&scope=${scope}&prompt=select_account&code_challenge=${codeChallenge}&code_challenge_method=S256`;
     if (this.debug) {
       await this.logger.logToStderr('Redirect URL:');
       await this.logger.logToStderr(url);
@@ -85,7 +90,8 @@ export class AuthServer {
 
       this.resolve(<InteractiveAuthorizationCodeResponse>{
         code: queryString.code as string,
-        redirectUri: this.generatedServerUrl
+        redirectUri: this.generatedServerUrl,
+        codeVerifier: this.codeVerifier
       });
     }
 

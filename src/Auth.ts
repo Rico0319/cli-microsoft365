@@ -24,11 +24,13 @@ interface Hash<TValue> {
 export interface AccessToken {
   expiresOn: Date | string | null;
   accessToken: string;
+  account?: { username?: string; localAccountId?: string; tenantId?: string };
 }
 
 export interface InteractiveAuthorizationCodeResponse {
   code: string;
   redirectUri: string;
+  codeVerifier?: string;
 }
 
 export interface InteractiveAuthorizationErrorResponse {
@@ -286,9 +288,9 @@ export class Auth {
       accessToken: response.accessToken
     };
     this.connection.active = true;
-    this.connection.identityName = accessTokenUtil.accessToken.getUserNameFromAccessToken(response.accessToken);
-    this.connection.identityId = accessTokenUtil.accessToken.getUserIdFromAccessToken(response.accessToken);
-    this.connection.identityTenantId = accessTokenUtil.accessToken.getTenantIdFromAccessToken(response.accessToken);
+    this.connection.identityName = accessTokenUtil.accessToken.getUserNameFromAccessToken(response.accessToken) || (response.account && response.account.username) || '';
+    this.connection.identityId = accessTokenUtil.accessToken.getUserIdFromAccessToken(response.accessToken) || (response.account && response.account.localAccountId) || '';
+    this.connection.identityTenantId = accessTokenUtil.accessToken.getTenantIdFromAccessToken(response.accessToken) || (response.account && response.account.tenantId) || '';
     this.connection.name = this.connection.name || this.connection.identityId;
 
     try {
@@ -412,7 +414,8 @@ export class Auth {
     return (this.clientApplication as Msal.PublicClientApplication).acquireTokenByCode({
       code: response.code,
       redirectUri: response.redirectUri,
-      scopes: [`${resource}/.default`]
+      scopes: [`${resource}/.default`],
+      codeVerifier: response.codeVerifier
     });
   }
 
